@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1a2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YDS Okuma" />
+  <title>YDS Okuma Anlama</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;1,8..60,300&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a1628;
+      --surface: #111f3a;
+      --surface2: #172847;
+      --accent: #c8a96e;
+      --accent2: #7eb8c9;
+      --text: #e8dfc8;
+      --text-dim: #8a9ab5;
+      --correct: #5dbf8a;
+      --wrong: #e07070;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Source Serif 4', Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Background texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 0%, #1a3a5c44 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 100%, #2a1a4a33 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0a162899;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid #ffffff11;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .stat-badge {
+      background: var(--surface);
+      border: 1px solid #ffffff10;
+      border-radius: 20px;
+      padding: 4px 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-badge span { color: var(--accent); font-weight: 600; }
+
+    main {
+      flex: 1;
+      position: relative;
+      z-index: 1;
+      padding: 24px 16px 100px;
+      max-width: 680px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      height: 3px;
+      background: var(--surface2);
+      border-radius: 2px;
+      margin-bottom: 28px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      transition: width 0.5s ease;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid #ffffff0d;
+      border-radius: 18px;
+      padding: 28px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 40px #00000040;
+      animation: slideUp 0.4s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .passage-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .passage-num {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      color: var(--accent);
+      font-size: 0.85rem;
+    }
+
+    .difficulty {
+      font-size: 0.72rem;
+      padding: 3px 10px;
+      border-radius: 10px;
+      border: 1px solid;
+    }
+
+    .difficulty.easy   { color: var(--correct); border-color: var(--correct); }
+    .difficulty.medium { color: var(--accent);  border-color: var(--accent); }
+    .difficulty.hard   { color: var(--wrong);   border-color: var(--wrong); }
+
+    .passage-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .passage-text {
+      font-size: 1rem;
+      line-height: 1.85;
+      color: #cdd8e8;
+      letter-spacing: 0.01em;
+    }
+
+    /* Clickable words */
+    .w {
+      cursor: pointer;
+      border-bottom: 1px dashed #c8a96e55;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .w:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: #c8a96e11;
+    }
+
+    .w.clicked {
+      color: var(--accent2);
+      border-bottom: 1px solid var(--accent2);
+      background: #7eb8c911;
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed;
+      z-index: 999;
+      background: #1a2f50;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 14px;
+      max-width: 220px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.18s, transform 0.18s;
+      box-shadow: 0 8px 30px #00000060;
+    }
+
+    .tooltip.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tooltip-word {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.95rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-meaning {
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .tooltip-example {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-style: italic;
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    /* Questions */
+    .questions-section {
+      margin-top: 8px;
+    }
+
+    .questions-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 14px;
+    }
+
+    .question-block {
+      background: var(--surface2);
+      border: 1px solid #ffffff08;
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .question-text {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option {
+      background: #0a162880;
+      border: 1px solid #ffffff10;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 0.88rem;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.18s;
+      text-align: left;
+      font-family: 'Source Serif 4', serif;
+      line-height: 1.45;
+    }
+
+    .option:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--text);
+      background: #c8a96e11;
+    }
+
+    .option.correct {
+      border-color: var(--correct);
+      background: #5dbf8a18;
+      color: var(--correct);
+    }
+
+    .option.wrong {
+      border-color: var(--wrong);
+      background: #e0707018;
+      color: var(--wrong);
+    }
+
+    .option:disabled { cursor: default; }
+
+    .explanation {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      line-height: 1.55;
+      padding: 10px 14px;
+      background: #ffffff06;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent2);
+      display: none;
+    }
+
+    .explanation.show { display: block; }
+
+    /* Navigation */
+    .nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0; right: 0;
+      z-index: 100;
+      background: #0a162299;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid #ffffff10;
+      padding: 14px 20px 20px;
+      display: flex;
+      gap: 12px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 13px;
+      border-radius: 10px;
+      font-family: 'Source Serif 4', serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.18s;
+      font-weight: 400;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0a1628;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { background: #d4b97e; transform: translateY(-1px); }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text-dim);
+      border: 1px solid #ffffff10;
+    }
+
+    .btn-ghost:hover { color: var(--text); border-color: #ffffff25; }
+
+    /* Score overlay */
+    .score-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #0a162299;
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .score-overlay.show { display: flex; }
+
+    .score-card {
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 20px;
+      padding: 36px 32px;
+      text-align: center;
+      max-width: 320px;
+      width: 90%;
+      animation: popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.8); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .score-emoji { font-size: 3rem; margin-bottom: 12px; }
+    .score-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .score-sub { font-size: 0.9rem; color: var(--text-dim); margin-bottom: 24px; }
+    .score-big { font-size: 2.5rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .score-label { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 24px; }
+
+    /* Admin panel */
+    .admin-btn {
+      background: none;
+      border: 1px solid #ffffff15;
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 1.1rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .admin-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .panel-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: #00000088;
+      backdrop-filter: blur(6px);
+      overflow-y: auto;
+      padding: 20px 16px 40px;
+    }
+    .panel-overlay.show { display: block; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid #ffffff10;
+      border-radius: 18px;
+      padding: 24px 20px;
+      max-width: 640px;
+      margin: 0 auto;
+      animation: slideUp 0.3s ease;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .panel-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 1.4rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: color 0.15s;
+    }
+    .close-btn:hover { color: var(--text); }
+
+    .form-section {
+      margin-bottom: 18px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .form-input, .form-textarea, .form-select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid #ffffff10;
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Source Serif 4', serif;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-input:focus, .form-textarea:focus, .form-select:focus {
+      border-color: var(--accent);
+    }
+    .form-textarea { resize: vertical; min-height: 110px; line-height: 1.6; }
+    .form-select option { background: var(--surface2); }
+
+    .form-hint {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 5px;
+      line-height: 1.5;
+    }
+    .form-hint code {
+      background: #ffffff10;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: var(--accent2);
+    }
+
+    .question-form {
+      background: var(--surface2);
+      border: 1px solid #ffffff08;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .question-form-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .q-label {
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-family: 'Playfair Display', serif;
+    }
+
+    .remove-q-btn {
+      background: none;
+      border: none;
+      color: var(--wrong);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      opacity: 0.7;
+      transition: opacity 0.15s;
+    }
+    .remove-q-btn:hover { opacity: 1; }
+
+    .option-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .option-radio {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .add-q-btn {
+      width: 100%;
+      padding: 10px;
+      background: #ffffff06;
+      border: 1px dashed #ffffff20;
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'Source Serif 4', serif;
+      margin-bottom: 16px;
+    }
+    .add-q-btn:hover { border-color: var(--accent); color: var(--accent); background: #c8a96e08; }
+
+    .save-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: #0a1628;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Source Serif 4', serif;
+      transition: all 0.18s;
+    }
+    .save-btn:hover { background: #d4b97e; transform: translateY(-1px); }
+
+    .passage-list { margin-bottom: 16px; }
+
+    .passage-list-item {
+      background: var(--surface2);
+      border: 1px solid #ffffff08;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .passage-list-info { flex: 1; min-width: 0; }
+    .passage-list-title {
+      font-size: 0.88rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .passage-list-meta { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
+
+    .delete-passage-btn {
+      background: none;
+      border: 1px solid #e0707044;
+      color: var(--wrong);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .delete-passage-btn:hover { background: #e0707015; }
+
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 20px;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 7px;
+      background: none;
+      color: var(--text-dim);
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-family: 'Source Serif 4', serif;
+      transition: all 0.18s;
+    }
+    .tab.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 2px 8px #00000030;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--correct);
+      color: #0a1628;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 500;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { background: var(--wrong); color: white; }
+
+    /* Hint bar */
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      text-align: center;
+      padding: 10px;
+      margin-bottom: 6px;
+      opacity: 0.7;
+    }
+
+    .hint span {
+      background: var(--surface2);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      color: var(--accent);
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">YDS · Okuma</div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="stats">
+      <div class="stat-badge">📖 <span id="passageCounter">1</span>/<span id="passageTotal">5</span></div>
+      <div class="stat-badge">✓ <span id="correctCount">0</span></div>
+    </div>
+    <button class="admin-btn" onclick="openPanel()" title="Metin Ekle">＋</button>
+  </div>
+</header>
+
+<main>
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill" style="width:20%"></div>
+  </div>
+
+  <div class="hint"><span>İpucu</span> Altı çizili kelimelere tıklayarak Türkçe anlamını gör</div>
+
+  <div id="passageArea"></div>
+  <div id="questionsArea" class="questions-section"></div>
+</main>
+
+<div class="nav-bar">
+  <button class="btn btn-ghost" id="prevBtn" onclick="navigate(-1)">← Önceki</button>
+  <button class="btn btn-primary" id="nextBtn" onclick="navigate(1)">Sonraki →</button>
+</div>
+
+<div class="tooltip" id="tooltip">
+  <div class="tooltip-word" id="ttWord"></div>
+  <div class="tooltip-meaning" id="ttMeaning"></div>
+  <div class="tooltip-example" id="ttExample"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Admin Panel -->
+<div class="panel-overlay" id="panelOverlay">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Metin Yönetimi</div>
+      <button class="close-btn" onclick="closePanel()">×</button>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchTab('add')">+ Yeni Metin</button>
+      <button class="tab" onclick="switchTab('manage')">Metinlerim</button>
+    </div>
+
+    <!-- ADD TAB -->
+    <div class="tab-content active" id="tab-add">
+      <div class="form-section">
+        <label class="form-label">Başlık</label>
+        <input class="form-input" id="f-title" placeholder="Metnin başlığı" />
+      </div>
+      <div style="display:flex;gap:10px">
+        <div class="form-section" style="flex:1">
+          <label class="form-label">Zorluk</label>
+          <select class="form-select" id="f-diff">
+            <option value="easy">Kolay</option>
+            <option value="medium" selected>Orta</option>
+            <option value="hard">Zor</option>
+          </select>
+        </div>
+        <div class="form-section" style="flex:1">
+          <label class="form-label">Konu</label>
+          <input class="form-input" id="f-topic" placeholder="ör: Bilim / Tıp" />
+        </div>
+      </div>
+      <div class="form-section">
+        <label class="form-label">Metin</label>
+        <textarea class="form-textarea" id="f-text" style="min-height:150px" placeholder="Metni buraya yaz...
+
+Kelimelere anlam eklemek için:
+{kelime|Türkçe anlam|örnek cümle}
+ör: {essential|temel, vazgeçilmez|Water is essential for life.}"></textarea>
+        <div class="form-hint">
+          Tıklanabilir kelime için: <code>{kelime|anlam|örnek}</code><br>
+          Normal kelimeler olduğu gibi yazılır.
+        </div>
+      </div>
+
+      <div class="form-section">
+        <label class="form-label">Sorular</label>
+        <div id="questionsContainer"></div>
+        <button class="add-q-btn" onclick="addQuestionForm()">+ Soru Ekle</button>
+      </div>
+
+      <button class="save-btn" onclick="savePassage()">Metni Kaydet</button>
+    </div>
+
+    <!-- MANAGE TAB -->
+    <div class="tab-content" id="tab-manage">
+      <div id="passageListContainer"></div>
+      <div id="emptyManage" style="text-align:center;color:var(--text-dim);font-size:0.9rem;padding:30px 0;display:none">
+        Henüz eklediğin metin yok.<br>
+        <span style="font-size:0.8rem;opacity:0.6">Sol sekmeden metin ekleyebilirsin.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="score-overlay" id="scoreOverlay">
+  <div class="score-card">
+    <div class="score-emoji" id="scoreEmoji">🎉</div>
+    <div class="score-title">Bölüm Tamamlandı</div>
+    <div class="score-sub" id="scoreSub"></div>
+    <div class="score-big" id="scoreBig"></div>
+    <div class="score-label">doğru cevap</div>
+    <button class="btn btn-primary" onclick="restartAll()" style="width:100%;margin-top:8px">Yeniden Başla</button>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+
+const passages = [
+  {
+    id: 1,
+    title: "The Role of Sleep in Memory Consolidation",
+    difficulty: "medium",
+    topic: "Bilim / Psikoloji",
+    text: `Sleep has long been {recognized|tanınmak, kabul edilmek|The scientist was recognized for her groundbreaking work.} as {essential|temel, vazgeçilmez|Water is essential for all living things.} to human health, but {emerging|ortaya çıkan, gelişmekte olan|Emerging technologies are changing the way we communicate.} research {suggests|öne sürmek, ileri sürmek|The evidence suggests that exercise improves mood.} that its role {extends|uzanmak, kapsamak|His research extends beyond traditional boundaries.} far beyond simple rest. During sleep, the brain {undergoes|maruz kalmak, geçirmek|The patient underwent surgery last week.} a {remarkable|dikkat çekici, olağanüstü|She gave a remarkable performance at the concert.} process known as memory {consolidation|pekiştirme, sağlamlaştırma|The consolidation of new information requires adequate sleep.}, in which {newly|yeni yeni, henüz|The newly elected president gave his first speech.} {acquired|edinilmiş, kazanılmış|Acquired skills are often more valuable than innate ones.} information is {transferred|aktarılmak, taşınmak|Data can be transferred between devices wirelessly.} from short-term to long-term memory. {Researchers|araştırmacılar|Researchers at the university published a new study.} have {demonstrated|kanıtlamak, göstermek|The experiment demonstrated the effects of gravity.} that people who sleep after learning {perform|yapmak, icra etmek|Students perform better when they feel comfortable.} {significantly|önemli ölçüde, belirgin şekilde|Test scores improved significantly after the new curriculum.} better on {recall|hatırlama, geri çağırma|Her recall of past events was impressively accurate.} tests than those who remain {awake|uyanık|It is difficult to remain awake during a boring lecture.}. {Furthermore|dahası, bunun yanı sıra|Furthermore, the study found no negative side effects.}, {specific|belirli, özgül|The instructions were clear and specific.} stages of sleep—{particularly|özellikle|She is particularly good at mathematics.} {rapid|hızlı, çabuk|The rapid spread of technology has changed daily life.} eye movement (REM) sleep—appear {critical|kritik, hayati öneme sahip|Exercise is critical for maintaining good health.} for {emotional|duygusal|Emotional intelligence is as important as cognitive ability.} memory processing.`,
+    questions: [
+      {
+        q: "What is the main purpose of this passage?",
+        options: [
+          "To explain the dangers of sleep deprivation",
+          "To describe how sleep contributes to memory formation",
+          "To compare different stages of sleep",
+          "To argue that people should sleep more hours each night"
+        ],
+        answer: 1,
+        explanation: "Paragraf uykunun hafıza pekiştirmedeki rolünü açıklamaktadır. 'Memory consolidation' kavramı ve REM uykusunun önemi ana fikri oluşturur."
+      },
+      {
+        q: "According to the passage, what happens during memory consolidation?",
+        options: [
+          "The brain removes unnecessary memories permanently",
+          "Emotional memories are completely erased",
+          "Information moves from short-term to long-term memory",
+          "REM sleep is replaced by deep dreamless sleep"
+        ],
+        answer: 2,
+        explanation: "'transferred from short-term to long-term memory' ifadesi konsolidasyonun ne olduğunu doğrudan tanımlar."
+      },
+      {
+        q: "Which of the following can be inferred from the passage?",
+        options: [
+          "Studying all night before an exam is the most effective strategy",
+          "Getting enough sleep after studying may improve test performance",
+          "REM sleep is the only stage that matters for memory",
+          "Emotional memories are stronger than factual ones"
+        ],
+        answer: 1,
+        explanation: "'People who sleep after learning perform significantly better on recall tests' ifadesinden bu çıkarım yapılabilir."
+      }
+    ]
+  },
+  {
+    id: 2,
+    title: "Urban Heat Islands: Cities and Climate",
+    difficulty: "hard",
+    topic: "Çevre / Kentleşme",
+    text: `Urban {environments|çevre, ortam|Urban environments are often noisier than rural areas.} {tend|eğiliminde olmak|Large cities tend to attract more investment.} to be {considerably|önemli ölçüde, hayli|The new model is considerably more efficient than the old one.} warmer than {surrounding|çevreleyen, etrafındaki|The surrounding mountains protect the valley from cold winds.} rural areas, a {phenomenon|fenomen, olgu|The northern lights are a stunning natural phenomenon.} {referred to|atıfta bulunulan, adlandırılan|The condition is commonly referred to as seasonal depression.} as the urban heat island effect. This {occurs|gerçekleşmek, olmak|Earthquakes occur more frequently in certain regions.} because buildings, roads, and other {infrastructure|altyapı|The city invested heavily in its transport infrastructure.} {absorb|emmek, absorbe etmek|Dark surfaces absorb more heat than light ones.} and {retain|tutmak, muhafaza etmek|The soil retains moisture for several days after rain.} heat during the day, {releasing|salmak, yaymak|Power plants are releasing large amounts of carbon dioxide.} it slowly at night. {Moreover|üstelik, ayrıca|Moreover, the policy has reduced crime rates significantly.}, the {lack|eksiklik, yoksunluk|A lack of sleep affects concentration and mood.} of {vegetation|bitki örtüsü|The Amazon contains the world's richest vegetation.} in cities {reduces|azaltmak|Regular exercise reduces the risk of heart disease.} the cooling effect of {evapotranspiration|evapotranspirasyon (buharlaşma-terleme)|Forests regulate local climate through evapotranspiration.}. {Consequently|sonuç olarak, bunun sonucunda|Consequently, prices rose sharply after the drought.}, urban {residents|sakinler, ikamet edenler|Residents of the city protested the new development plan.} {face|karşılaşmak, yüzleşmek|Many communities face serious challenges related to poverty.} {elevated|yüksek, artmış|Elevated stress levels are linked to various health problems.} {risks|riskler|High-sugar diets pose serious health risks.} of heat-related illness, and cities {consume|tüketmek|Cities consume enormous amounts of energy for cooling.} {enormous|muazzam, devasa|The project required an enormous amount of funding.} amounts of energy for cooling. {Planners|plancılar|Urban planners must consider future population growth.} are now {exploring|araştırmak, keşfetmek|Scientists are exploring new methods of carbon capture.} {strategies|stratejiler|Effective strategies are needed to address urban poverty.} such as {green|yeşil|Green roofs can reduce building temperatures significantly.} roofs, urban forests, and {reflective|yansıtıcı|Reflective surfaces can lower urban temperatures.} {surfaces|yüzeyler|Light-coloured surfaces reflect more sunlight than dark ones.} to {mitigate|hafifletmek, azaltmak|Trees can help mitigate the effects of climate change.} these effects.`,
+    questions: [
+      {
+        q: "What is the urban heat island effect?",
+        options: [
+          "A policy to reduce energy use in cities",
+          "The tendency of cities to be warmer than nearby rural areas",
+          "A method of measuring air pollution in urban areas",
+          "The effect of population growth on city temperatures"
+        ],
+        answer: 1,
+        explanation: "Paragrafın ilk iki cümlesi urban heat island etkisini doğrudan tanımlar: şehirlerin çevresindeki kırsal bölgelerden daha sıcak olması."
+      },
+      {
+        q: "According to the passage, why does lack of vegetation increase urban heat?",
+        options: [
+          "Plants block sunlight from reaching the ground",
+          "Vegetation increases wind speed in cities",
+          "Plants cool the air through evapotranspiration",
+          "Trees absorb more heat than buildings"
+        ],
+        answer: 2,
+        explanation: "'Reduces the cooling effect of evapotranspiration' ifadesi bitkilerin evapotranspirasyon yoluyla soğutma sağladığını gösterir."
+      },
+      {
+        q: "Which solution is NOT mentioned in the passage?",
+        options: [
+          "Green roofs",
+          "Urban forests",
+          "Underground cooling systems",
+          "Reflective surfaces"
+        ],
+        answer: 2,
+        explanation: "Paragrafta green roofs, urban forests ve reflective surfaces bahsedilmiştir. Underground cooling systems hiç geçmemektedir."
+      }
+    ]
+  },
+  {
+    id: 3,
+    title: "The Placebo Effect: Mind Over Medicine",
+    difficulty: "medium",
+    topic: "Tıp / Psikoloji",
+    text: `The {placebo|plasebo|Patients in the control group received a placebo instead of the real drug.} effect is one of the most {fascinating|büyüleyici, ilgi çekici|The documentary covered a fascinating range of topics.} and {controversial|tartışmalı, anlaşmazlık yaratan|The new policy proved highly controversial among scientists.} {phenomena|olgular, fenomenler|Natural phenomena such as earthquakes are hard to predict.} in modern medicine. It {refers to|atıfta bulunmak, ifade etmek|'Ecology' refers to the study of relationships between organisms.} the {measurable|ölçülebilir|The improvements were small but measurable.} improvement in a patient's condition {following|ardından, akabinde|Following the surgery, the patient recovered quickly.} the {administration|uygulama, verme|The administration of the vaccine was completed successfully.} of a {treatment|tedavi|The new treatment proved more effective than expected.} with no {inherent|özünde var olan, doğal|There are inherent risks in any surgical procedure.} {therapeutic|terapötik, iyileştirici|Music can have a therapeutic effect on patients with anxiety.} value, such as a sugar pill. {Interestingly|ilginç bir şekilde|Interestingly, the results contradicted earlier studies.}, research has shown that even when patients are told they are {receiving|almak, elde etmek|Receiving regular feedback helps students improve faster.} a placebo, they still {experience|deneyimlemek, yaşamak|Many people experience stress during major life changes.} {relief|rahatlama, iyileşme|The medication provided temporary relief from pain.}. This {suggests|önermek, işaret etmek|This finding suggests that the brain can heal itself.} that the brain has a {remarkable|dikkat çekici, olağanüstü|The human brain has a remarkable capacity for adaptation.} {capacity|kapasite, yetenek|The capacity of the human memory is virtually unlimited.} to {generate|üretmek, oluşturmak|Exercise can generate endorphins that improve mood.} real {physiological|fizyolojik|Regular exercise has measurable physiological benefits.} responses {based on|dayalı olarak|Decisions should be made based on solid evidence.} {expectation|beklenti|High expectations can sometimes lead to disappointment.} and {belief|inanç, kanı|A strong belief in success can improve performance.}. {Neuroscientists|nörobilimciler|Neuroscientists have mapped many regions of the human brain.} have {identified|tespit etmek, belirlemek|Researchers identified three key factors in the study.} that {placebos|plasebolar|Placebos can trigger real biochemical responses in the body.} can {trigger|tetiklemek|Certain foods can trigger allergic reactions.} the {release|salınım, açığa çıkma|Exercise stimulates the release of dopamine.} of {endorphins|endorfinler|Laughter triggers the release of endorphins.} and other {naturally|doğal olarak|The body naturally produces antibodies to fight infection.} {occurring|gerçekleşen, oluşan|Naturally occurring chemicals can be just as harmful as synthetic ones.} {chemicals|kimyasallar|The chemicals used in the experiment were carefully controlled.}.`,
+    questions: [
+      {
+        q: "What does the passage primarily discuss?",
+        options: [
+          "The dangers of using sugar pills in medical treatment",
+          "How brain chemistry affects all medical treatments",
+          "The placebo effect and its connection to brain activity",
+          "Why patients should not be told about placebos"
+        ],
+        answer: 2,
+        explanation: "Paragraf plasebo etkisini tanımlar ve beynin fizyolojik yanıt üretme kapasitesiyle nasıl ilişkili olduğunu açıklar."
+      },
+      {
+        q: "What is surprising about placebos according to the passage?",
+        options: [
+          "They only work on patients who believe in alternative medicine",
+          "They can produce real effects even when patients know they are placebos",
+          "They are more effective than real medicine in most cases",
+          "They are used in all modern medical treatments"
+        ],
+        answer: 1,
+        explanation: "'Even when patients are told they are receiving a placebo, they still experience relief' ifadesi bu şaşırtıcı bulguyu vurgular."
+      },
+      {
+        q: "According to neuroscientists, what physical process can placebos initiate?",
+        options: [
+          "Increased production of white blood cells",
+          "Faster wound healing in damaged tissue",
+          "Release of endorphins and natural chemicals",
+          "Reduction of inflammation in the nervous system"
+        ],
+        answer: 2,
+        explanation: "'Placebos can trigger the release of endorphins and other naturally occurring chemicals' ifadesi doğrudan bu soruyu yanıtlar."
+      }
+    ]
+  },
+  {
+    id: 4,
+    title: "The Economics of Attention",
+    difficulty: "hard",
+    topic: "Ekonomi / Teknoloji",
+    text: `In the {digital|dijital|Digital technologies have transformed the publishing industry.} age, attention has become one of the most {valuable|değerli, kıymetli|Time is perhaps the most valuable resource we have.} and {scarce|kıt, az bulunan|Clean water is increasingly scarce in many regions.} {resources|kaynaklar|Natural resources must be managed sustainably.} on the planet. The {notion|kavram, fikir|The notion of progress is interpreted differently across cultures.} that human attention can be {treated|ele alınmak, değerlendirilmek|Mental illness should be treated with the same seriousness as physical illness.} as an economic {commodity|emtia, meta|Oil remains the world's most traded commodity.} was first {articulated|dile getirmek, ifade etmek|She articulated her concerns clearly during the meeting.} by psychologist and Nobel {laureate|ödül sahibi, laureate|The Nobel laureate delivered an inspiring lecture.} Herbert Simon in the 1970s. Simon {argued|ileri sürmek, tartışmak|Simon argued that information creates a scarcity of attention.} that a {wealth|bolluk, zenginlik|A wealth of evidence supports this theory.} of information {creates|yaratmak|Technology creates new opportunities but also new risks.} a {poverty|yoksulluk, kıtlık|Poverty of attention is a consequence of information abundance.} of attention. Today, {platforms|platformlar|Social media platforms compete for user attention.} like social media {deliberately|kasıtlı olarak, bilerek|The data was deliberately withheld from the public.} {exploit|sömürmek, istismar etmek|Some companies exploit psychological weaknesses in their users.} {psychological|psikolojik|Advertising often relies on psychological triggers.} {vulnerabilities|güvenlik açıkları, zayıf noktalar|The system had several critical vulnerabilities.} to {maximize|maksimize etmek, en üst düzeye çıkarmak|Companies aim to maximize profit while minimizing costs.} {engagement|etkileşim, bağlılık|High engagement rates indicate a loyal audience.}. {Critics|eleştirmenler|Critics argue that the attention economy is manipulative.} {contend|iddia etmek, savunmak|Critics contend that social media harms mental health.} that this {attention|dikkat|Attention is a finite resource that must be managed carefully.} economy {undermines|baltalamak, zayıflatmak|Misinformation undermines trust in public institutions.} {autonomy|özerklik, otonomi|Personal autonomy is a core value in democratic societies.}, {impairs|bozmak, zayıflatmak|Lack of sleep impairs cognitive function significantly.} {cognition|biliş, zihinsel işlevler|Stress can negatively affect cognition and decision-making.}, and {contributes to|katkıda bulunmak|Screen time contributes to poor sleep quality in adolescents.} rising levels of {anxiety|kaygı, endişe|Social media use has been linked to increased anxiety in teenagers.} and {depression|depresyon|Depression is one of the most common mental health disorders.} {particularly|özellikle|This is particularly true for younger generations.} among young people.`,
+    questions: [
+      {
+        q: "What did Herbert Simon originally argue?",
+        options: [
+          "That digital media creates economic inequality",
+          "That abundant information leads to a shortage of attention",
+          "That attention can be sold like a physical product",
+          "That psychological research should guide economic policy"
+        ],
+        answer: 1,
+        explanation: "'A wealth of information creates a poverty of attention' — Simon'ın argümanı budur. Bilgi bolluğunun dikkat kıtlığına yol açtığını savunmuştur."
+      },
+      {
+        q: "How do social media platforms behave according to critics?",
+        options: [
+          "They invest in users' digital wellbeing",
+          "They promote healthy information consumption habits",
+          "They intentionally exploit users' psychological weaknesses",
+          "They limit the amount of content to protect users' attention"
+        ],
+        answer: 2,
+        explanation: "'Deliberately exploit psychological vulnerabilities to maximize engagement' ifadesi sosyal medya platformlarının eleştirilen davranışını tanımlar."
+      },
+      {
+        q: "Which of the following is NOT listed as a consequence of the attention economy?",
+        options: [
+          "Reduced personal autonomy",
+          "Impaired cognitive function",
+          "Physical health deterioration",
+          "Higher rates of anxiety and depression"
+        ],
+        answer: 2,
+        explanation: "Paragrafta özerkliğin zayıflaması, bilişin bozulması ve kaygı/depresyon artışı belirtilmiş; fiziksel sağlık bozulması bahsedilmemiştir."
+      }
+    ]
+  },
+  {
+    id: 5,
+    title: "Coral Reefs: Rainforests of the Sea",
+    difficulty: "easy",
+    topic: "Çevre / Biyoloji",
+    text: `Coral reefs are among the most {biodiverse|biyoçeşitliliğe sahip|The Amazon is one of the most biodiverse regions on Earth.} {ecosystems|ekosistemler|Human activities are threatening ecosystems worldwide.} on Earth, often {compared|karşılaştırılmak|The city's diversity is often compared to that of New York.} to {tropical|tropik, tropikal|Tropical forests are home to millions of species.} {rainforests|yağmur ormanları|Rainforests produce a significant portion of the world's oxygen.} in terms of their {remarkable|dikkat çekici, olağanüstü|The reef's recovery was remarkable given the damage it had suffered.} {diversity|çeşitlilik|Biodiversity refers to the variety of life in an ecosystem.}. Although they {cover|kaplamak, örtmek|Coral reefs cover less than one percent of the ocean floor.} less than one percent of the ocean floor, they {support|desteklemek, barındırmak|These ecosystems support approximately 25% of all marine species.} {approximately|yaklaşık olarak|The project was completed in approximately six months.} 25% of all marine species. {Coral|mercan|Coral bleaching is a sign of severe environmental stress.} {bleaching|ağarma|Bleaching occurs when coral expels the algae living in its tissues.}—a {phenomenon|fenomen, olgu|Scientists are studying this phenomenon closely.} {caused by|neden olmak|The disaster was caused by a combination of human and natural factors.} {elevated|yüksek, artmış|Elevated water temperatures stress coral organisms.} water {temperatures|sıcaklıklar|Rising sea temperatures are a major concern for marine biologists.}—{poses|oluşturmak, teşkil etmek|Climate change poses a serious threat to marine ecosystems.} a {severe|ciddi, şiddetli|The region experienced a severe drought last summer.} {threat|tehdit|Pollution poses a growing threat to coral reef ecosystems.} to these {fragile|kırılgan, hassas|The peace agreement was fragile and easily broken.} {habitats|habitatlar, yaşam alanları|Many species are losing their natural habitats due to deforestation.}. When water {temperatures|sıcaklıklar|Ocean temperatures have risen by over one degree Celsius.} rise just one or two degrees above {normal|normal|Normal rainfall levels have not been recorded in three years.}, corals {expel|dışarı atmak, kovmak|Stressed corals expel the symbiotic algae they need to survive.} the {symbiotic|simbiyotik|Humans have a symbiotic relationship with many gut bacteria.} {algae|alg|Algae play a crucial role in the coral reef food chain.} that {provide|sağlamak, temin etmek|These algae provide corals with up to 90% of their energy.} them with up to 90% of their energy, {leaving|bırakmak|Bleaching leaves coral without nutrients and turns it white.} the coral {white|beyaz|White coral is a sign that bleaching has occurred.} and {vulnerable|savunmasız, kırılgan|Young coral is particularly vulnerable to environmental changes.}.`,
+    questions: [
+      {
+        q: "Why are coral reefs compared to tropical rainforests?",
+        options: [
+          "Both are found in similar geographic locations",
+          "Both are threatened by the same causes",
+          "Both contain an exceptionally high diversity of species",
+          "Both cover a large percentage of their respective environments"
+        ],
+        answer: 2,
+        explanation: "'Compared to tropical rainforests in terms of their remarkable diversity' — karşılaştırmanın nedeni olağanüstü biyoçeşitliliktir."
+      },
+      {
+        q: "What triggers coral bleaching?",
+        options: [
+          "Reduction in sunlight reaching the ocean floor",
+          "A rise in water temperature above normal levels",
+          "Removal of algae by human activity",
+          "Decrease in the salinity of ocean water"
+        ],
+        answer: 1,
+        explanation: "'Caused by elevated water temperatures' ifadesi ve devamında 'one or two degrees above normal' detayı bleaching'in tetikleyicisini açıklar."
+      },
+      {
+        q: "What role does symbiotic algae play for coral?",
+        options: [
+          "It protects coral from predators",
+          "It regulates the temperature around coral reefs",
+          "It provides most of the energy coral needs to survive",
+          "It gives coral its distinctive colours and shapes"
+        ],
+        answer: 2,
+        explanation: "'Provide them with up to 90% of their energy' — alglerin mercanlar için temel enerji kaynağı olduğu açıkça belirtilmiştir."
+      }
+    ]
+  }
+];
+
+// ─── STATE ──────────────────────────────────────────────────────────────────
+let current = 0;
+let correctCount = 0;
+let answeredQuestions = {};
+
+// ─── TOOLTIP ────────────────────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+let tooltipTimeout;
+
+function showTooltip(el, word, meaning, example) {
+  clearTimeout(tooltipTimeout);
+  document.getElementById('ttWord').textContent = word;
+  document.getElementById('ttMeaning').textContent = meaning;
+  document.getElementById('ttExample').textContent = example ? `"${example}"` : '';
+
+  const rect = el.getBoundingClientRect();
+  const tt = tooltip;
+  tt.style.left = '0px';
+  tt.style.top = '0px';
+  tt.classList.add('show');
+
+  const ttW = tt.offsetWidth;
+  const ttH = tt.offsetHeight;
+  let left = rect.left + rect.width / 2 - ttW / 2;
+  let top = rect.top - ttH - 10;
+
+  if (left < 8) left = 8;
+  if (left + ttW > window.innerWidth - 8) left = window.innerWidth - 8 - ttW;
+  if (top < 8) top = rect.bottom + 10;
+
+  tt.style.left = left + 'px';
+  tt.style.top = top + 'px';
+  el.classList.add('clicked');
+}
+
+function hideTooltip() {
+  tooltipTimeout = setTimeout(() => tooltip.classList.remove('show'), 200);
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.classList.contains('w')) hideTooltip();
+});
+
+// ─── PARSE TEXT ─────────────────────────────────────────────────────────────
+function parsePassageText(raw) {
+  return raw.replace(/\{([^|{}]+)\|([^|{}]+)\|([^{}]*)\}/g, (_, word, meaning, example) => {
+    const safe = word.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    const safeMeaning = meaning.replace(/'/g, "\\'");
+    const safeEx = example.replace(/'/g, "\\'");
+    return `<span class="w" onclick="showTooltip(this,'${safe}','${safeMeaning}','${safeEx}')">${word}</span>`;
+  });
+}
+
+// ─── STORAGE ────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'yds_custom_passages';
+
+function loadCustomPassages() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveCustomPassages(list) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+function getAllPassages() {
+  return [...passages, ...loadCustomPassages()];
+}
+
+// ─── TOAST ──────────────────────────────────────────────────────────────────
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 2500);
+}
+
+// ─── PANEL ──────────────────────────────────────────────────────────────────
+let questionCount = 0;
+
+function openPanel() {
+  document.getElementById('panelOverlay').classList.add('show');
+  switchTab('add');
+}
+
+function closePanel() {
+  document.getElementById('panelOverlay').classList.remove('show');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'add') || (i === 1 && tab === 'manage'));
+  });
+  document.getElementById('tab-add').classList.toggle('active', tab === 'add');
+  document.getElementById('tab-manage').classList.toggle('active', tab === 'manage');
+  if (tab === 'manage') renderPassageList();
+  if (tab === 'add') initAddForm();
+}
+
+function initAddForm() {
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-topic').value = '';
+  document.getElementById('f-text').value = '';
+  document.getElementById('f-diff').value = 'medium';
+  questionCount = 0;
+  document.getElementById('questionsContainer').innerHTML = '';
+  addQuestionForm();
+}
+
+function addQuestionForm() {
+  questionCount++;
+  const qi = questionCount;
+  const container = document.getElementById('questionsContainer');
+  const div = document.createElement('div');
+  div.className = 'question-form';
+  div.id = `qform_${qi}`;
+  div.innerHTML = `
+    <div class="question-form-header">
+      <span class="q-label">Soru ${qi}</span>
+      <button class="remove-q-btn" onclick="removeQuestion(${qi})">✕</button>
+    </div>
+    <div class="form-section" style="margin-bottom:10px">
+      <input class="form-input" id="q${qi}_text" placeholder="Soru metni..." />
+    </div>
+    <div style="font-size:0.75rem;color:var(--text-dim);margin-bottom:8px">Doğru şıkkı seçmek için radio butonuna tıkla:</div>
+    ${[0,1,2,3].map(oi => `
+      <div class="option-row">
+        <input type="radio" class="option-radio" name="q${qi}_ans" value="${oi}" id="q${qi}_r${oi}" ${oi===0?'checked':''} />
+        <input class="form-input" id="q${qi}_opt${oi}" placeholder="Şık ${String.fromCharCode(65+oi)}" style="flex:1" />
+      </div>
+    `).join('')}
+    <div class="form-section" style="margin-top:8px;margin-bottom:0">
+      <input class="form-input" id="q${qi}_exp" placeholder="Açıklama (isteğe bağlı)" />
+    </div>
+  `;
+  container.appendChild(div);
+}
+
+function removeQuestion(qi) {
+  const el = document.getElementById(`qform_${qi}`);
+  if (el) el.remove();
+}
+
+function savePassage() {
+  const title = document.getElementById('f-title').value.trim();
+  const text = document.getElementById('f-text').value.trim();
+  const difficulty = document.getElementById('f-diff').value;
+  const topic = document.getElementById('f-topic').value.trim() || 'Genel';
+
+  if (!title) { showToast('Başlık gerekli!', true); return; }
+  if (!text)  { showToast('Metin gerekli!', true); return; }
+
+  // Collect questions
+  const qForms = document.querySelectorAll('.question-form');
+  const questions = [];
+  for (const qf of qForms) {
+    const qid = qf.id.replace('qform_', '');
+    const qtext = document.getElementById(`q${qid}_text`)?.value.trim();
+    if (!qtext) continue;
+    const options = [0,1,2,3].map(oi => document.getElementById(`q${qid}_opt${oi}`)?.value.trim() || '');
+    const answerEl = document.querySelector(`input[name="q${qid}_ans"]:checked`);
+    const answer = answerEl ? parseInt(answerEl.value) : 0;
+    const explanation = document.getElementById(`q${qid}_exp`)?.value.trim() || '';
+    if (options.filter(Boolean).length < 2) continue;
+    questions.push({ q: qtext, options, answer, explanation });
+  }
+
+  const custom = loadCustomPassages();
+  custom.push({
+    id: Date.now(),
+    title, text, difficulty, topic, questions,
+    custom: true
+  });
+  saveCustomPassages(custom);
+
+  // Refresh passages array reference
+  allPassages = getAllPassages();
+  
+  showToast('✓ Metin kaydedildi!');
+  closePanel();
+  
+  // Go to new passage
+  current = allPassages.length - 1;
+  correctCount = 0;
+  answeredQuestions = {};
+  renderPassage();
+}
+
+function renderPassageList() {
+  const custom = loadCustomPassages();
+  const container = document.getElementById('passageListContainer');
+  const empty = document.getElementById('emptyManage');
+
+  if (custom.length === 0) {
+    container.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  container.innerHTML = custom.map((p, i) => `
+    <div class="passage-list-item">
+      <div class="passage-list-info">
+        <div class="passage-list-title">${p.title}</div>
+        <div class="passage-list-meta">${p.topic} · ${p.questions?.length || 0} soru</div>
+      </div>
+      <button class="delete-passage-btn" onclick="deletePassage(${i})">Sil</button>
+    </div>
+  `).join('');
+}
+
+function deletePassage(idx) {
+  const custom = loadCustomPassages();
+  const title = custom[idx]?.title;
+  custom.splice(idx, 1);
+  saveCustomPassages(custom);
+  allPassages = getAllPassages();
+  if (current >= allPassages.length) current = Math.max(0, allPassages.length - 1);
+  renderPassageList();
+  renderPassage();
+  showToast(`"${title}" silindi`);
+}
+
+// ─── OVERRIDE passages reference ────────────────────────────────────────────
+let allPassages = getAllPassages();
+
+// Patch render functions to use allPassages
+const _origRender = renderPassage;
+// Override renderPassage to use allPassages
+function renderPassage() {
+  allPassages = getAllPassages();
+  const p = allPassages[current];
+  if (!p) return;
+
+  document.getElementById('passageCounter').textContent = current + 1;
+  document.getElementById('passageTotal').textContent = allPassages.length;
+  document.getElementById('progressFill').style.width = ((current + 1) / allPassages.length * 100) + '%';
+  document.getElementById('correctCount').textContent = correctCount;
+
+  const diffClass = p.difficulty || 'medium';
+  const diffLabel = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' }[diffClass] || 'Orta';
+
+  document.getElementById('passageArea').innerHTML = `
+    <div class="card">
+      <div class="passage-meta">
+        <span class="passage-num">Metin ${current + 1}</span>
+        <span class="difficulty ${diffClass}">${diffLabel}</span>
+        <span style="font-size:0.75rem;color:var(--text-dim);margin-left:4px">${p.topic || ''}</span>
+        ${p.custom ? '<span style="font-size:0.7rem;color:var(--accent2);margin-left:4px;border:1px solid var(--accent2);border-radius:8px;padding:2px 7px">Kendi</span>' : ''}
+      </div>
+      <div class="passage-title">${p.title}</div>
+      <div class="passage-text">${parsePassageText(p.text)}</div>
+    </div>
+  `;
+
+  let qHtml = `<div class="card"><div class="questions-title">Sorular</div>`;
+  if (!p.questions || p.questions.length === 0) {
+    qHtml += `<div style="color:var(--text-dim);font-size:0.9rem;padding:10px 0">Bu metin için soru eklenmemiş.</div>`;
+  } else {
+    p.questions.forEach((q, qi) => {
+      const key = `${current}_${qi}`;
+      const answered = answeredQuestions[key] !== undefined;
+      const chosen = answeredQuestions[key];
+      qHtml += `<div class="question-block">
+        <div class="question-text">${qi + 1}. ${q.q}</div>
+        <div class="options">`;
+      q.options.forEach((opt, oi) => {
+        if (!opt) return;
+        let cls = '';
+        if (answered) {
+          if (oi === q.answer) cls = 'correct';
+          else if (oi === chosen && chosen !== q.answer) cls = 'wrong';
+        }
+        const disabled = answered ? 'disabled' : '';
+        qHtml += `<button class="option ${cls}" ${disabled} onclick="answer(${qi},${oi})">${opt}</button>`;
+      });
+      qHtml += `</div>`;
+      if (answered && q.explanation) qHtml += `<div class="explanation show">💡 ${q.explanation}</div>`;
+      qHtml += `</div>`;
+    });
+  }
+  qHtml += `</div>`;
+  document.getElementById('questionsArea').innerHTML = qHtml;
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('prevBtn').disabled = current === 0;
+  document.getElementById('nextBtn').textContent = current === allPassages.length - 1 ? 'Bitir ✓' : 'Sonraki →';
+}
+
+function answer(qi, chosen) {
+  const p = allPassages[current];
+  const key = `${current}_${qi}`;
+  if (answeredQuestions[key] !== undefined) return;
+  answeredQuestions[key] = chosen;
+  if (chosen === p.questions[qi].answer) correctCount++;
+  document.getElementById('correctCount').textContent = correctCount;
+  renderPassage();
+  setTimeout(() => {
+    const blocks = document.querySelectorAll('.question-block');
+    if (blocks[qi]) blocks[qi].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+}
+
+function navigate(dir) {
+  allPassages = getAllPassages();
+  const next = current + dir;
+  if (next < 0) return;
+  if (next >= allPassages.length) { showScore(); return; }
+  current = next;
+  renderPassage();
+}
+
+function showScore() {
+  allPassages = getAllPassages();
+  const total = allPassages.reduce((s, p) => s + (p.questions?.length || 0), 0);
+  const pct = total > 0 ? Math.round(correctCount / total * 100) : 0;
+  const emoji = pct >= 80 ? '🏆' : pct >= 60 ? '👍' : '📚';
+  const sub = pct >= 80 ? 'Harika bir performans!' : pct >= 60 ? 'İyi gidiyorsun, devam et!' : 'Pratik yaparak gelişeceksin!';
+  document.getElementById('scoreEmoji').textContent = emoji;
+  document.getElementById('scoreSub').textContent = sub;
+  document.getElementById('scoreBig').textContent = `${correctCount} / ${total}`;
+  document.getElementById('scoreOverlay').classList.add('show');
+}
+
+function restartAll() {
+  current = 0;
+  correctCount = 0;
+  answeredQuestions = {};
+  document.getElementById('scoreOverlay').classList.remove('show');
+  renderPassage();
+}
+
+// Register SW
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+initAddForm();
+renderPassage();
+</script>
+</body>
+</html>
